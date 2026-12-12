@@ -7,7 +7,7 @@
 # command took and how much memory the build step used while it ran. A Docker build can
 # only report these numbers in the build log, so this script prints them there:
 #
-#   [build-metrics] application: 180 s wall, exit 0, cpus 4, memory peak 1200 MB (cgroup) / 1100 MB (processes added up), cgroup limit none, memory.peak 1210 MB, cgroup 0::/
+#   [build-metrics] application: 25 s wall, exit 0, cpus 4 x <cpu model>, memory peak 491 MB (cgroup) / 705 MB (processes added up), cgroup limit none, memory.peak 515 MB, cgroup 0::/
 #
 # Two memory figures are printed, because a RUN step may see the host's cgroup or its own:
 #
@@ -60,12 +60,13 @@ peak=$(sort -n "$samples" | tail -n 1)
 peak_rss=$(sort -n "$rss" | tail -n 1)
 limit=$(read_or_empty "$cgroup/memory.max")
 own_peak=$(read_or_empty "$cgroup/memory.peak")
+cpu=$(awk -F': ' '/model name|^cpu +:|^(Hardware|Model) +:/ { print $2; exit }' /proc/cpuinfo 2>/dev/null | sed 's/  */ /g')
 
 case "$limit" in
     ''|max) limit_text="none" ;;
     *) limit_text="$(mb "$limit") MB" ;;
 esac
 
-echo "[build-metrics] ${label}: $((finished - started)) s wall, exit ${status}, cpus $(nproc), memory peak $(mb "$peak") MB (cgroup) / $(mb "$peak_rss") MB (processes added up), cgroup limit ${limit_text}, memory.peak $(mb "$own_peak") MB, cgroup $(read_or_empty /proc/self/cgroup | head -n 1)"
+echo "[build-metrics] ${label}: $((finished - started)) s wall, exit ${status}, cpus $(nproc) x ${cpu:-unknown}, memory peak $(mb "$peak") MB (cgroup) / $(mb "$peak_rss") MB (processes added up), cgroup limit ${limit_text}, memory.peak $(mb "$own_peak") MB, cgroup $(read_or_empty /proc/self/cgroup | head -n 1)"
 
 exit "$status"

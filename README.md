@@ -4,7 +4,7 @@
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/laravel-rust-production-starter)
 
-**What is pinned:** the `laravel/rust` skeleton at tag **v0.3.0** (commit `fbfe5334`), the framework crate `laravel-rust` **0.3.0** (both 2026-12-08), Rust 1.100.1, Node 24.24 and PostgreSQL 18. Every dependency's exact version is in `Cargo.lock`. **Beta software:** Laravel Rust is pre-1.0 and may ship breaking changes before 1.0. v0.3.0 is its tenth release in under two weeks, so this template builds one exact version.
+**What is pinned:** the `laravel/rust` skeleton at tag **v0.3.0** (commit `fbfe5334`), the framework crate `laravel-rust` **0.3.0** (both 2026-12-08), Rust 1.100.1, Node 24.24 and PostgreSQL 18.7. Every dependency's exact version is in `Cargo.lock`. **Beta software:** Laravel Rust is pre-1.0 and may ship breaking changes before 1.0. v0.3.0 is its tenth release in under two weeks, so this template builds one exact version.
 
 ## After deploying — see it working in five steps
 
@@ -39,8 +39,8 @@ Keep `APP_KEY` as it is. It encrypts session cookies and anything else the appli
 | Limit | Reality |
 |---|---|
 | Idle memory | web, worker and scheduler idle at about 30 to 50 MB each, Postgres at about 60 to 70 MB: roughly 180 to 220 MB in total. |
-| First build | A fresh deployment compiles the dependencies three times, once per service, in parallel: about 5 minutes of compiling and about 7 minutes from deploy to all four services green. Each build runs on a builder with 4 CPUs and peaks at about 2.6 GB of memory. |
-| Later builds | A push of your own change reuses the compiled dependencies and rebuilds only the application: about 25 seconds of compiling per service. |
+| First build | A fresh deployment compiles the dependencies three times, once per service, in parallel. Each compile took about 5 minutes on a builder with 4 CPUs, and the services were green 6 to 8 minutes after the deploy started. One compile in nine took 15 minutes on a slower builder, so allow for that. Each build peaks at about 3 GB of memory. |
+| Later builds | A push of your own change reuses the compiled dependencies and rebuilds only the application: about 25 seconds of compiling per service, and all three services green again within about a minute. |
 | Framework status | Laravel Rust is in beta, before 1.0. Treat an upgrade of `laravel-rust` as a change to review, and read the framework's upgrade guide first. |
 | What the app does | It is a skeleton with a welcome page and `GET /api/version`. It has no sign-up, log in or log out pages yet: add them from the [authentication guide](https://laravel.com/rust/docs/authentication). |
 | The demo | While on, it writes one row to `demo_runs` a minute and deletes rows older than seven days. Turn it off once you have your own tasks. |
@@ -81,7 +81,7 @@ Four services are provisioned in one Railway project:
 
 - **web** builds the repository with a multi-stage Dockerfile: Node 24.24 runs `npm ci` and `npm run build`, Rust 1.100.1 compiles the dependencies and then one release binary, and an Alpine 3.24.4 runtime holds the binary, `public/`, `resources/`, `storage/` and `entrypoint.sh`. The base images are pinned by digest in the Dockerfile. The service has the public domain, the health check `up`, and a volume at `/app/storage`.
 - **worker** and **scheduler** use the same build with the start commands `/app/entrypoint.sh worker` and `/app/entrypoint.sh scheduler`.
-- **Postgres** runs Railway's PostgreSQL 18 image, pinned by digest to `sha256:503144c92a2c5787079f7052209391935ea773b679009a2486401dff8af9997b`, with a persistent volume. It has no public domain.
+- **Postgres** runs Railway's PostgreSQL 18.7 image, pinned by digest to `sha256:503144c92a2c5787079f7052209391935ea773b679009a2486401dff8af9997b`, with a persistent volume. It has no public domain.
 
 Only the web service runs migrations. The other two wait until none are pending, so a fresh deployment never reads a table that does not exist yet. `/up` answers before any middleware runs, so Railway's health check needs no session and works on any host. A redeploy applies only the migrations that have not run yet.
 
