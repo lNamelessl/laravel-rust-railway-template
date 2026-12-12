@@ -39,6 +39,20 @@ fi
 # case a try hangs anyway.
 DB_WAIT_SECONDS="${DB_WAIT_SECONDS:-240}"
 
+# Some answers from the database mean that it is up and has refused what this service sent:
+# a wrong user or password, or a database or role that does not exist. Waiting cannot fix
+# those, so they are reported at once. Anything else (connection refused, a timeout, a name
+# that does not resolve yet, a server that is still starting) is worth waiting for.
+database_refused_this_service() {
+    printf '%s' "$output" | grep -qi -e "authentication failed" -e "no password" -e '" does not exist' -e "invalid connection"
+}
+
+print_next_action() {
+    echo "Next action: open the Variables tab of this service and check DATABASE_URL." >&2
+    echo "It must be the DATABASE_URL of this project's Postgres service: the user, the" >&2
+    echo "password and the database name in it have to be that service's own." >&2
+}
+
 wait_for_database() {
     deadline=$(( $(date +%s) + DB_WAIT_SECONDS ))
     shown=0
@@ -49,6 +63,13 @@ wait_for_database() {
                 echo "Postgres is ready."
             fi
             return 0
+        fi
+
+        if database_refused_this_service; then
+            echo "ERROR: Postgres is up, and it refused this service. The application reported:" >&2
+            echo "$output" >&2
+            print_next_action
+            return 1
         fi
 
         if [ "$shown" = 0 ]; then
@@ -65,8 +86,7 @@ wait_for_database() {
 
         if [ "$(date +%s)" -ge "$deadline" ]; then
             echo "ERROR: Postgres did not accept connections within ${DB_WAIT_SECONDS} seconds." >&2
-            echo "Next action: open the Variables tab of this service and check DATABASE_URL." >&2
-            echo "It must be the DATABASE_URL of this project's Postgres service." >&2
+            print_next_action
             return 1
         fi
 
