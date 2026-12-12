@@ -4,19 +4,19 @@
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/laravel-rust-production-starter)
 
-**What is pinned:** the `laravel/rust` skeleton at tag **v0.3.0** (commit `fbfe5334`), the framework crate `laravel-rust` **0.3.0** (both 2026-12-08), Rust 1.100.1, Node 24.24 and PostgreSQL 18.7. `Cargo.lock` holds every dependency's exact version. **Beta software:** Laravel Rust is pre-1.0 and may ship breaking changes before 1.0 (v0.3.0 is its tenth release in under two weeks), so this template builds one exact version.
+**What is pinned:** the `laravel/rust` skeleton at tag **v0.3.0** (commit `fbfe5334`), the framework crate `laravel-rust` **0.3.0** (both 2026-12-08), Rust 1.100.1, Node 24.24 and PostgreSQL 18.7. `Cargo.lock` holds every dependency's exact version. **Beta software:** Laravel Rust is pre-1.0 and may ship breaking changes before 1.0, so this template builds one exact version.
 
 ## After deploying — see it working in five steps
 
 There are no deploy-form prompts. Four services come up: **web**, **worker**, **scheduler** and **Postgres**. The first build compiles the application, so give it about eight minutes.
 
 1. **Wait for the web service to go green.** Railway requests `GET /up` before it marks a deployment successful, so green means the migrations ran and the app answers.
-2. **Open the web service's public URL.** You get the skeleton's welcome page: an Inertia page rendered by Rust, with React, TypeScript and Tailwind assets built during the Docker build.
+2. **Open the web service's public URL.** You get the skeleton's welcome page: an Inertia page rendered by Rust, with React and Tailwind assets built during the Docker build.
 3. **See the scheduler work.** In the **scheduler** service's Deploy Logs, one task is listed every minute: `app::console::dispatch_demo_run` with its duration.
 4. **See the worker work.** In the **worker** service's Deploy Logs, the job it queued follows within seconds: `jobs::record_demo_run::RecordDemoRun 21.9ms`. Each run is stored as a row in the `demo_runs` table.
 5. **Take the code, and turn the demo off** when you start building. Both are described below.
 
-If a service cannot reach Postgres, its Deploy Logs print the application's error and what to check. Fix the variable and Railway redeploys the service.
+If a service cannot reach Postgres, or Postgres refuses its login, its Deploy Logs print the application's error and what to check. Fix the variable and Railway redeploys the service.
 
 ## Variables (all automatic)
 
@@ -29,22 +29,22 @@ If a service cannot reach Postgres, its Deploy Logs print the application's erro
 | `APP_ENV`, `APP_DEBUG`, `LOG_CHANNEL` | `production`, `false`, `stderr` | Baked into the image, so logs reach Deploy Logs |
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` | Baked into the image. Sessions, cache and queued jobs live in Postgres, so no Redis is needed and every service sees the same data. |
 | `STARTER_DEMO` | `true` | Baked into the image. Set it to `false` on **scheduler** to stop the demo job. |
-| Listen address and port | All interfaces, Railway's `PORT` | Handled by `entrypoint.sh` |
+| Listen port | Railway's `PORT`, on all interfaces | Copied by `entrypoint.sh` |
 
-Keep `APP_KEY` as it is. It encrypts session cookies and anything else the application encrypts: replacing it logs everyone out and makes anything encrypted with the old key unreadable.
+Keep `APP_KEY` as it is: replacing it logs everyone out and makes anything encrypted with the old key unreadable.
 
 ## Honest limits (measured on Railway)
 
 | Limit | Reality |
 |---|---|
-| Idle memory | web, worker and scheduler idle at about 30 to 50 MB each, Postgres at about 60 to 70 MB: roughly 180 to 220 MB in total. |
-| First build | A fresh deployment compiles the dependencies three times, once per service, in parallel. Each compile took about 5 minutes on a builder with 4 CPUs, and the services were green 6 to 8 minutes after the deploy started. One compile in nine took 15 minutes on a slower builder, so allow for that. Each build peaks at about 3 GB of memory. |
+| Idle memory | web, worker and scheduler idle at about 15 to 45 MB each, Postgres at about 65 to 85 MB: roughly 150 to 210 MB in total. |
+| First build | A fresh deployment compiles the dependencies three times, once per service, in parallel. Each compile took about 5 minutes on a builder with 4 CPUs, and the services were green about 6 minutes after the deploy started. One compile in six took 15 minutes on a slower builder, so allow for that. Each build peaks at about 3 GB of memory. |
 | Later builds | A push of your own change reuses the compiled dependencies and rebuilds only the application: about 25 seconds of compiling per service, and all three green again within about a minute. |
 | Framework status | Laravel Rust is in beta, before 1.0. Treat an upgrade of `laravel-rust` as a change to review, and read the framework's upgrade guide first. |
 | What the app does | It is a skeleton with a welcome page and `GET /api/version`. It has no sign-up, log in or log out pages yet: add them from the [authentication guide](https://laravel.com/rust/docs/authentication). |
 | The demo | While on, it writes one row to `demo_runs` a minute and deletes rows older than seven days. Turn it off once you have your own tasks. |
 | Cargo features | Only `database-postgres` is compiled in. Before you use Redis or Amazon SQS, add the `redis` or `sqs` feature of `laravel-rust` in `Cargo.toml` and push. |
-| File storage | Files on the `local` and `public` disks live on the web service's volume and survive redeploys. The worker and the scheduler do **not** share that volume: a job that must read an uploaded file needs object storage, such as an S3-compatible bucket. The volume starts at Railway's default size of 5 GB; see Railway's pricing for how it is billed. |
+| File storage | Files on the `local` and `public` disks live on the web service's volume (5 GB by default; see Railway's pricing) and survive redeploys. The worker and the scheduler do **not** share it: a job that must read an uploaded file needs object storage, such as an S3-compatible bucket. |
 | Email | Mail is written to the log, not sent (`MAIL_MAILER=log`). Configure a mail provider before you rely on email. |
 | Custom domain | In production the framework only answers for the host in `APP_URL`. After you add a custom domain, set `APP_URL` to the new `https` address on the web service. |
 | Queue throughput | One worker handles one job at a time and polls every three seconds when idle. Add worker replicas, or change its start command to `/app/entrypoint.sh worker --concurrency=4`, when jobs queue up. |
@@ -80,7 +80,7 @@ Four services are provisioned in one Railway project:
 - **worker** and **scheduler** use the same build with the start commands `/app/entrypoint.sh worker` and `/app/entrypoint.sh scheduler`. They serve no HTTP route, so only **web** has a health check.
 - **Postgres** runs Railway's PostgreSQL 18.7 image, pinned by digest to `sha256:503144c92a2c5787079f7052209391935ea773b679009a2486401dff8af9997b`, with a persistent volume. It has no public domain.
 
-Only the web service runs migrations. The other two wait until none are pending, so a fresh deployment never reads a table that does not exist yet. `/up` answers before any middleware runs, so Railway's health check needs no session and works on any host. A redeploy applies only the migrations that have not run yet.
+Only the web service runs migrations, and the other two wait until none are pending. `/up` answers before any middleware runs, so Railway's health check needs no session and works on any host. A redeploy applies only the migrations that have not run yet.
 
 ## Why Deploy
 
@@ -97,9 +97,9 @@ Only the web service runs migrations. The other two wait until none are pending,
 
 ## Dependencies for
 
-- A **Railway account**. The four services idle at about a fifth of a gigabyte of memory.
+- A **Railway account**. The four services idle at about a sixth of a gigabyte of memory.
 - **Rust 1.99 or later and a local Postgres** only if you run the application on your own machine.
-- Nothing else at deploy time: no API keys, no SMTP credentials, no Redis. Optional after deploy: an S3-compatible bucket for files that jobs must read, and a mail provider.
+- Nothing else at deploy time: no API keys, no SMTP credentials, no Redis.
 
 ### Deployment Dependencies
 
