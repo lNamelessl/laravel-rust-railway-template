@@ -22,6 +22,11 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
+            // RAILWAY STARTER: Railway's edge proxy sends requests to the application from
+            // the 100.64.0.0/10 range. Trusting it lets the application see the visitor's
+            // address, HTTPS and the public host from the forwarded headers.
+            middleware.trust_proxies(["100.64.0.0/10"]);
+
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);

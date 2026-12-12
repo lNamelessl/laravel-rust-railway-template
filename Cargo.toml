@@ -10,7 +10,12 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.3", features = ["database-postgres", "redis", "sqs"] }
+# RAILWAY STARTER: the framework is a 0.x crate in beta, so it is pinned to one exact
+# release. Cargo.lock pins every other dependency. The skeleton also enables the `redis`
+# and `sqs` features; this stack keeps its cache, sessions and queue in Postgres, so
+# they are left out and the build is about a quarter faster. Add one back when you
+# attach Redis or Amazon SQS.
+laravel-rust = { version = "=0.3.0", features = ["database-postgres"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,0 +1,18 @@
+# Not part of the image: local installs and build output, secrets, and the files that
+# only describe the repository. The Dockerfile copies what the build needs by name.
+.git
+.github
+.agents
+node_modules
+target
+public/build
+public/hot
+bootstrap/ssr
+storage/framework/sessions
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+README.md
+NOTICE.md
